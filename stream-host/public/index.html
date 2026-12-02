@@ -1,0 +1,86 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Stream Host</title>
+<style>
+  html, body { height:100%; margin:0; background:#0e0e10; }
+  .app { display:grid; grid-template-columns: 1fr 340px; height:100%; }
+  iframe { width:100%; height:100%; border:0; display:block; }
+  @media (max-width: 800px) { .app { grid-template-columns:1fr; grid-template-rows: 56vw 1fr; } }
+</style>
+</head>
+<body>
+<div class="app">
+  <iframe id="player" allowfullscreen allow="autoplay; fullscreen"></iframe>
+  <iframe id="chat"></iframe>
+</div>
+
+<script>
+/* ================= CONFIG ================= */
+const MY_CHANNEL   = "jexetic";          // your Twitch login name (lowercase)
+const POLL_MS      = 45000;             // how often to refresh the hosted channel (paused while tab is hidden)
+const LIVE_CHECK_MS = 60000;            // how often to check if you're live
+/* ========================================== */
+
+const PARENT = location.hostname; // must match your domain
+const params = new URLSearchParams(location.search);
+
+document.getElementById("chat").src =
+  `https://www.twitch.tv/embed/${MY_CHANNEL}/chat?parent=${PARENT}&darkpopout`;
+
+const clean = s => (s || "").toLowerCase().replace(/[^a-z0-9_]/g, "");
+let shown = null;
+function show(name) {
+  name = clean(name) || MY_CHANNEL;
+  if (name === shown) return;
+  shown = name;
+  document.getElementById("player").src =
+    `https://player.twitch.tv/?channel=${name}&parent=${PARENT}&muted=false`;
+}
+
+/* A #channel link overrides the server for that visitor only. */
+let serverHost = null;
+const hashHost = () => clean(location.hash.slice(1));
+function apply() { show(hashHost() || serverHost); }
+
+async function refresh() {
+  try {
+    const r = await fetch("/api/host", { cache: "no-store" });
+    const d = await r.json();
+    serverHost = d.channel;
+  } catch { /* keep whatever we have */ }
+  apply();
+}
+
+/* Poll with a little jitter, and only while the tab is visible,
+   to stay well inside Cloudflare's free-tier limits. */
+let pollTimer = null;
+function schedulePoll() {
+  clearTimeout(pollTimer);
+  if (document.hidden) return;
+  pollTimer = setTimeout(async () => { await refresh(); schedulePoll(); },
+                         POLL_MS * (0.85 + Math.random() * 0.3));
+}
+document.addEventListener("visibilitychange", () => {
+  if (!document.hidden) { refresh(); schedulePoll(); } else clearTimeout(pollTimer);
+});
+window.addEventListener("hashchange", apply);
+refresh();
+schedulePoll();
+
+/* Redirect to Twitch when you're live (add ?noredirect to disable while testing) */
+async function checkLive() {
+  if (params.has("noredirect")) return;
+  try {
+    const r = await fetch(`https://decapi.me/twitch/uptime/${MY_CHANNEL}`, { cache: "no-store" });
+    const t = (await r.text()).toLowerCase();
+    if (r.ok && !/offline|not found|error/.test(t)) location.replace(`https://www.twitch.tv/${MY_CHANNEL}`);
+  } catch {}
+}
+checkLive();
+setInterval(checkLive, LIVE_CHECK_MS);
+</script>
+</body>
+</html>
