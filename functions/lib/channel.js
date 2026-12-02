@@ -1,22 +1,23 @@
 // Shared helpers for reading/writing the "currently hosted" stream in KV.
 const KEY = "current-host";
 
-const ALIASES = { twitch: "twitch", tw: "twitch", angelthump: "angelthump", at: "angelthump", angel: "angelthump" };
-const NAME_RE = { twitch: /^[a-z0-9_]{3,25}$/, angelthump: /^[a-z0-9_-]{2,30}$/ };
+const ALIASES = { twitch: "twitch", tw: "twitch", angelthump: "angelthump", at: "angelthump", angel: "angelthump", kick: "kick", k: "kick" };
+const NAME_RE = { twitch: /^[a-z0-9_]{3,25}$/, angelthump: /^[a-z0-9_-]{2,30}$/, kick: /^[a-z0-9_-]{3,25}$/ };
 
-// Accepts: "name" (Twitch), "angelthump:name", "at:name", "@name",
-// "twitch.tv/name", "https://angelthump.com/name", "https://player.angelthump.com/?channel=name"
+// Accepts: "name" (Twitch), "angelthump:name" / "at:name", "kick:name" / "k:name", "@name",
+// "twitch.tv/name", "kick.com/name", "https://angelthump.com/name", "https://player.angelthump.com/?channel=name"
 // Returns { platform, channel } or null.
 export function parseTarget(input) {
   if (!input) return null;
   let s = String(input).trim().toLowerCase().replace(/^@/, "");
   let platform = "twitch";
 
-  if (/^https?:\/\//.test(s) || /^(www\.|player\.)?(twitch\.tv|angelthump\.com)\//.test(s)) {
+  if (/^https?:\/\//.test(s) || /^(www\.|player\.)?(twitch\.tv|angelthump\.com|kick\.com)\//.test(s)) {
     try {
       const u = new URL(/^https?:/.test(s) ? s : "https://" + s);
       const host = u.hostname.replace(/^www\./, "");
       if (host.endsWith("angelthump.com")) platform = "angelthump";
+      else if (host.endsWith("kick.com")) platform = "kick";
       else if (!host.endsWith("twitch.tv")) return null;
       s = u.searchParams.get("channel") || u.pathname.split("/").filter(Boolean).pop() || "";
     } catch { return null; }

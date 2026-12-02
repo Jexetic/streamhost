@@ -8,6 +8,7 @@ const json = o =>
 // GET  /api/host                                    -> { platform, channel, by, at }  (public, used by the page)
 // GET  /api/host?key=SECRET&channel=name            -> host a Twitch channel
 // GET  /api/host?key=SECRET&channel=angelthump:name -> host an AngelThump channel
+// GET  /api/host?key=SECRET&channel=kick:name       -> host a Kick channel
 // GET  /api/host?key=SECRET&channel=off             -> clear host
 export async function onRequest({ request, env }) {
   const url = new URL(request.url);
@@ -26,7 +27,7 @@ export async function onRequest({ request, env }) {
     return text("Hosting cleared - back to the home stream.");
   }
   const target = parseTarget(raw);
-  if (!target) return text("Usage: !host channelname  or  !host angelthump:channelname  (or !unhost)", 400);
+  if (!target) return text("Usage: !host channelname  or  !host kick:channelname  or  !host angelthump:channelname  (or !unhost)", 400);
 
   await setHost(env, target, "twitch");
   return text(`Now hosting ${label(target)}`);

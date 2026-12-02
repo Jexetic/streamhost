@@ -6,21 +6,27 @@ Your Twitch chat in a sidebar, with a player that shows another stream when you
     public/index.html              the site (player + your chat)
     functions/api/host.js          GET current host; set/clear it from a Twitch chat bot
     functions/api/discord.js       Discord slash-command endpoint (/host, /unhost)
-    functions/api/top.js           top live Twitch channels for the ribbon above chat
+    functions/api/list.js          the manual channel list for the ribbon above chat
     functions/lib/channel.js       shared helpers
     register-discord-commands.sh   one-time Discord command registration
 
-## Hosting Twitch vs AngelThump streams
-Plain names are Twitch. Prefix with `angelthump:` (or `at:`) for AngelThump:
+## Hosting Twitch, Kick and AngelThump streams
+Plain names are Twitch. Prefix with `kick:` (or `k:`) for Kick, `angelthump:` (or `at:`) for AngelThump:
 
     !host shroud                 -> Twitch
+    !host kick:somename          -> Kick
     !host angelthump:somename    -> AngelThump
-    /host channel:at:somename    -> AngelThump (Discord)
-    jexetic.com/#angelthump:somename   -> AngelThump (personal link, just for that visitor)
+    /host channel:kick:somename  -> Kick (Discord)
+    jexetic.com/#kick:somename   -> Kick (personal link, just for that visitor)
 
-Full URLs also work in the chat/Discord commands (twitch.tv/name, angelthump.com/name).
-The AngelThump embed address lives in the PLAYERS object in public/index.html
-(https://player.angelthump.com/?channel=NAME). If AngelThump changes it, edit it there.
+Full URLs also work in the chat/Discord commands (twitch.tv/name, kick.com/name, angelthump.com/name).
+Embed addresses live in the PLAYERS object in public/index.html:
+  Twitch      https://player.twitch.tv/?channel=NAME&parent=YOURDOMAIN&muted=true
+  Kick        https://player.kick.com/NAME?autoplay=true&muted=true
+  AngelThump  https://player.angelthump.com/?channel=NAME&muted=true
+Players start muted (START_MUTED in public/index.html) so autoplay works in Firefox;
+viewers unmute with the player controls. If a platform changes its address, edit it there. Kick channel names that contain an
+underscore may need a hyphen instead (use the name as it appears in the kick.com URL).
 
 ## How it works
 - The current host is stored in Cloudflare KV, so anyone loading the page gets it.
@@ -48,20 +54,31 @@ Then add your custom domain under the project's Custom domains tab.
        DISCORD_ALLOWED_USERS  optional, comma-separated Discord user IDs
 4. Redeploy so the bindings and secrets take effect.
 
-## 3b. Top-streams ribbon (Twitch API keys)
-The ribbon above chat lists the most-watched live Twitch channels; clicking one loads it
-on your site for that visitor only (same as a #channel link). "Home" returns to the
-normal stream. It needs a free Twitch developer app:
-1. https://dev.twitch.tv/console -> Applications -> Register Your Application.
-2. Name: anything unique. OAuth Redirect URL: http://localhost . Category: Website Integration.
-   Client Type: Confidential.
-3. Open the app -> copy the Client ID, then click "New Secret" and copy the secret.
-4. In Cloudflare (Pages project -> Settings -> Variables and Secrets) add as secrets:
-       TWITCH_CLIENT_ID
-       TWITCH_CLIENT_SECRET
-5. Redeploy. Check https://jexetic.com/api/top - you should see a list of streams.
-If the keys are missing or Twitch is unreachable, the ribbon simply stays hidden.
-Tweak LANGUAGE (default "en", "" = all) and LIMIT in functions/api/top.js.
+## 3b. The ribbon list (manual, edited from chat)
+The ribbon above chat shows a list of channels you choose. Clicking one loads it on your
+site for that visitor only (same as a #channel link); "Home" returns to the normal stream.
+The list lives in the same KV namespace (no extra setup) and is changed with a
+comma-separated string. Plain names are Twitch; use kick:name / at:name for the others:
+
+    shroud, kick:xqc, at:somename
+
+Make these mod-only Fossabot commands (replace HOST_KEY):
+
+    !setlist     $(customapi https://jexetic.com/api/list?key=HOST_KEY&set=$(querystring))
+    !addlist     $(customapi https://jexetic.com/api/list?key=HOST_KEY&add=$(querystring))
+    !removelist  $(customapi https://jexetic.com/api/list?key=HOST_KEY&remove=$(querystring))
+    !list        $(customapi https://jexetic.com/api/list?format=text)        <- anyone can use
+
+    !setlist shroud, kick:xqc, at:somename     replaces the whole list
+    !setlist off                               empties it (ribbon hides)
+    !addlist pokimane                          adds one
+    !removelist shroud                         removes one
+
+Commas or spaces both work as separators, duplicates are dropped, invalid names are ignored
+(and listed in the reply), and the list holds up to 30 channels. The ribbon is hidden
+while the list is empty. Changes reach viewers within a few minutes. Test in a browser:
+    https://jexetic.com/api/list
+    https://jexetic.com/api/list?key=HOST_KEY&set=shroud,kick:xqc
 
 ## 4. Twitch chat command (mods only)
 Make the commands mod-only in your chat bot. Replace HOST_KEY with your secret.
@@ -101,8 +118,8 @@ Server Settings -> Integrations, and/or set DISCORD_ALLOWED_USERS.
 
 ## Limits and notes (Cloudflare free plan)
 - Each host poll = 1 Function request + 1 KV read; both capped at 100,000/day.
-  The ribbon adds about 20 Function requests per viewer-hour (and the browser/edge cache
-  absorbs most Twitch API and KV traffic).
+  The ribbon list adds about 20 Function requests per viewer-hour (cached at the edge and in the
+  browser, so it rarely touches KV).
   At ~45s polling that is roughly 1,000+ viewer-hours per day. Static page loads are free.
 - Hidden tabs don't poll. If a limit is hit, the page keeps showing the last host
   and commands fail until the daily reset (00:00 UTC).

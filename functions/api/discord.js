@@ -47,7 +47,7 @@ export async function onRequestPost({ request, env }) {
     if (i.data.name === "host") {
       const opt = (i.data.options || []).find(o => o.name === "channel");
       const target = parseTarget(opt && opt.value);
-      if (!target) return reply("That doesn't look like a valid channel. Use `name` for Twitch or `angelthump:name` for AngelThump.", true);
+      if (!target) return reply("That doesn't look like a valid channel. Use `name` for Twitch, `kick:name` for Kick or `angelthump:name` for AngelThump.", true);
       await setHost(env, target, `discord:${user.username}`);
       return reply(`Now hosting **${label(target)}**.`);
     }
