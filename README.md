@@ -10,35 +10,39 @@ Your chat (Twitch, or a Discord channel) in a sidebar, with a player that shows 
     functions/lib/channel.js       shared helpers
     register-discord-commands.sh   one-time Discord command registration
 
-## Hosting Twitch, Kick and AngelThump streams
-Plain names are Twitch. Prefix with `kick:` (or `k:`) for Kick, `angelthump:` (or `at:`) for AngelThump:
+## Hosting Twitch, Kick, AngelThump and YouTube streams
+Plain names are Twitch. Use a prefix for the others: `kick:` (or `k:`), `angelthump:` (or `at:`),
+`youtube:` (or `yt:`):
 
-    !host shroud                 -> Twitch
-    !host kick:somename          -> Kick
-    !host angelthump:somename    -> AngelThump
-    /host channel:kick:somename  -> Kick (Discord)
-    jexetic.com/#kick:somename   -> Kick (personal link, just for that visitor)
+    !host shroud                  -> Twitch
+    !host kick:somename           -> Kick
+    !host at:somename             -> AngelThump
+    !host yt:UCB8Kb4pxYzsDsHxzBfnid4Q   -> a YouTube channel's current live stream
+    !host yt:dQw4w9WgXcQ          -> a specific YouTube video / live stream
+    /host channel:kick:somename   -> Kick (Discord)
+    jexetic.com/#yt:UCB8Kb4pxYzsDsHxzBfnid4Q   -> personal link, just for that visitor
 
-Full URLs also work in the chat/Discord commands (twitch.tv/name, kick.com/name, angelthump.com/name).
+Full URLs also work in the chat/Discord commands (twitch.tv/name, kick.com/name, angelthump.com/name,
+youtube.com/watch?v=ID, youtu.be/ID, youtube.com/channel/UC...).
+
+YouTube notes:
+- It needs the channel ID (starts with UC, 24 characters) or an 11-character video ID. @handles do not
+  work. To find a channel ID: open the channel -> About -> Share channel -> Copy channel ID
+  (or the channel's own page at youtube.com/account_advanced if it is yours).
+- A channel ID shows that channel's live stream when it is live (and an offline message otherwise).
+- YouTube IDs are case-sensitive. Some channels disable embedding for their streams; those will not play here.
+- YouTube channels have no readable name in the ID, so give it a label in the ribbon list (below).
+
 Embed addresses live in the PLAYERS object in public/index.html:
   Twitch      https://player.twitch.tv/?channel=NAME&parent=YOURDOMAIN&muted=true
   Kick        https://player.kick.com/NAME?autoplay=true&muted=true
   AngelThump  https://player.angelthump.com/?channel=NAME&muted=true
+  YouTube     https://www.youtube.com/embed/live_stream?channel=UC...&autoplay=1&mute=1
+              https://www.youtube.com/embed/VIDEO_ID?autoplay=1&mute=1
 Players start muted (START_MUTED in public/index.html) so autoplay works in Firefox;
-viewers unmute with the player controls. If a platform changes its address, edit it there. Kick channel names that contain an
-underscore may need a hyphen instead (use the name as it appears in the kick.com URL).
-
-## Discord chat in the sidebar (optional)
-The sidebar can show a Discord channel instead of Twitch chat, using WidgetBot (free third-party service).
-1. Add the bot to your server: https://add.widgetbot.io/ (you need Manage Server permission).
-2. In your server run the bot's /setup command and follow the prompts. Add your domain
-   (jexetic.com) as an allowed site if it asks.
-3. In Discord: User Settings -> Advanced -> Developer Mode on. Then right-click your server
-   and choose Copy Server ID, and right-click the channel and choose Copy Channel ID.
-4. Paste both into DISCORD_SERVER_ID and DISCORD_CHANNEL_ID in public/index.html and commit.
-Leave either empty to go back to Twitch chat. Visitors only see channels that @everyone can
-read; to let people post without a Discord account, enable guest posting in WidgetBot's /setup.
-The embed address is https://e.widgetbot.io/channels/SERVER_ID/CHANNEL_ID.
+viewers unmute with the player controls. If a platform changes its address, edit it there.
+Kick channel names that contain an underscore may need a hyphen instead (use the name as it
+appears in the kick.com URL).
 
 ## How it works
 - The current host is stored in Cloudflare KV, so anyone loading the page gets it.
@@ -72,7 +76,10 @@ site for that visitor only (same as a #channel link); "Home" returns to the norm
 The list lives in the same KV namespace (no extra setup) and is changed with a
 comma-separated string. Plain names are Twitch; use kick:name / at:name for the others:
 
-    shroud, kick:xqc, at:somename
+    shroud, kick:xqc, at:somename, yt:UCB8Kb4pxYzsDsHxzBfnid4Q=NASA
+
+Add `=Label` to any entry to control what the chip shows (letters, numbers, _ . - only, no
+spaces). It is especially handy for YouTube IDs, which would otherwise show as the raw ID.
 
 Make these mod-only Fossabot commands (replace HOST_KEY):
 

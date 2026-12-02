@@ -29,7 +29,7 @@
 </head>
 <body>
 <div class="app">
-  <iframe id="player" allowfullscreen allow="autoplay; fullscreen"></iframe>
+  <iframe id="player" allowfullscreen allow="autoplay; fullscreen; encrypted-media; picture-in-picture"></iframe>
   <aside class="side">
     <div id="ribbon" hidden></div>
     <iframe id="chat"></iframe>
@@ -60,16 +60,24 @@ const PLAYERS = {
   twitch:     n => `https://player.twitch.tv/?channel=${n}&parent=${PARENT}&muted=${START_MUTED}`,
   angelthump: n => `https://player.angelthump.com/?channel=${n}&muted=${START_MUTED}`,
   kick:       n => `https://player.kick.com/${n}?autoplay=true&muted=${START_MUTED}`,
+  /* UC... = channel ID (that channel's current live stream); otherwise an 11-character video ID */
+  youtube:    n => (n.length === 24 && n.startsWith("UC")
+                      ? `https://www.youtube.com/embed/live_stream?channel=${n}&rel=0`
+                      : `https://www.youtube.com/embed/${n}?rel=0`) +
+                   `&autoplay=1&mute=${START_MUTED ? 1 : 0}&playsinline=1`,
 };
-const ALIASES = { twitch:"twitch", tw:"twitch", angelthump:"angelthump", at:"angelthump", angel:"angelthump", kick:"kick", k:"kick" };
-const NAME_RE = { twitch:/^[a-z0-9_]{3,25}$/, angelthump:/^[a-z0-9_-]{2,30}$/, kick:/^[a-z0-9_-]{3,25}$/ };
+const ALIASES = { twitch:"twitch", tw:"twitch", angelthump:"angelthump", at:"angelthump", angel:"angelthump",
+                  kick:"kick", k:"kick", youtube:"youtube", yt:"youtube" };
+const NAME_RE = { twitch:/^[a-z0-9_]{3,25}$/, angelthump:/^[a-z0-9_-]{2,30}$/, kick:/^[a-z0-9_-]{3,25}$/,
+                  youtube:/^(UC[A-Za-z0-9_-]{22}|[A-Za-z0-9_-]{11})$/ };
 
-/* "name" -> Twitch, "kick:name" / "k:name" -> Kick, "angelthump:name" / "at:name" -> AngelThump */
+/* "name" -> Twitch, "kick:name" / "at:name" / "yt:ID" -> that platform (YouTube IDs are case-sensitive) */
 function parseTarget(str) {
-  let s = (str || "").trim().toLowerCase(), platform = "twitch";
-  const m = s.match(/^([a-z]+):(.+)$/);
-  if (m) { if (!ALIASES[m[1]]) return null; platform = ALIASES[m[1]]; s = m[2]; }
+  let s = (str || "").trim(), platform = "twitch";
+  const m = s.match(/^([A-Za-z]+):(.+)$/);
+  if (m) { const a = ALIASES[m[1].toLowerCase()]; if (!a) return null; platform = a; s = m[2]; }
   s = s.replace(/^@/, "");
+  if (platform !== "youtube") s = s.toLowerCase();
   return NAME_RE[platform].test(s) ? { platform, channel: s } : null;
 }
 
@@ -137,7 +145,7 @@ function renderRibbon() {
   for (const t of listItems) {
     const b = document.createElement("button");
     b.className = "chip"; b.dataset.key = t.platform + ":" + t.channel;
-    b.textContent = t.channel;
+    b.textContent = t.label || t.channel;
     /* loads it for this visitor only, same as a #link */
     b.onclick = () => { location.hash = t.platform === "twitch" ? t.channel : `${t.platform}:${t.channel}`; };
     ribbon.append(b);
