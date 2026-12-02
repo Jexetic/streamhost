@@ -37,16 +37,16 @@ const POLL_MS      = 45000;             // how often to refresh the hosted chann
 const LIVE_CHECK_MS = 60000;            // how often to check if you're live
 /* Discord chat in the sidebar (via WidgetBot). Fill in BOTH IDs to use it;
    leave either empty to show your Twitch chat instead. */
-const DISCORD_SERVER_ID  = "";          // right-click your server -> Copy Server ID
-const DISCORD_CHANNEL_ID = "";          // right-click the channel -> Copy Channel ID
+const DISCORD_SERVER_ID  = "1486121118673801479";          // right-click your server -> Copy Server ID
+const DISCORD_CHANNEL_ID = "1486121120586535056";          // right-click the channel -> Copy Channel ID
 const START_MUTED  = true;              // start all embedded players muted (browsers like Firefox block autoplay with sound)
 /* ========================================== */
 
 const PARENT = location.hostname; // must match your domain
 const params = new URLSearchParams(location.search);
 
-document.getElementById("chat").src =
-  ? `https://e.widgetbot.io/channels/1486121118673801479/1486121120586535056`
+document.getElementById("chat").src = (DISCORD_SERVER_ID && DISCORD_CHANNEL_ID)
+  ? `https://e.widgetbot.io/channels/${DISCORD_SERVER_ID}/${DISCORD_CHANNEL_ID}`
   : `https://www.twitch.tv/embed/${MY_CHANNEL}/chat?parent=${PARENT}&darkpopout`;
 
 /* Players. To change an embed address, edit it here. */
