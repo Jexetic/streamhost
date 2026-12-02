@@ -18,8 +18,6 @@
     cursor:pointer; white-space:nowrap; }
   .chip:hover { background:#34343b; }
   .chip.active { border-color:#9147ff; }
-  .chip small { color:#adadb8; font-size:11px; }
-  .dot { width:7px; height:7px; border-radius:50%; }
   @media (max-width: 800px) { .app { grid-template-columns:1fr; grid-template-rows: 56vw 1fr; } }
 </style>
 </head>
@@ -110,8 +108,6 @@ schedulePoll();
 /* ---------- Ribbon: a manual list kept in Cloudflare (/api/list) ---------- */
 const ribbon = document.getElementById("ribbon");
 let listItems = [];
-const DOT = { twitch: "#9147ff", kick: "#53fc18", angelthump: "#2f8cff" };
-const TAG = { twitch: "", kick: "Kick", angelthump: "AT" };
 
 function markActive() {
   ribbon.querySelectorAll(".chip").forEach(c =>
@@ -130,11 +126,7 @@ function renderRibbon() {
   for (const t of listItems) {
     const b = document.createElement("button");
     b.className = "chip"; b.dataset.key = t.platform + ":" + t.channel;
-    b.title = t.platform === "twitch" ? t.channel : `${t.channel} (${TAG[t.platform]})`;
-    const dot = document.createElement("span"); dot.className = "dot"; dot.style.background = DOT[t.platform];
-    const name = document.createElement("span"); name.textContent = t.channel;
-    b.append(dot, name);
-    if (TAG[t.platform]) { const tag = document.createElement("small"); tag.textContent = TAG[t.platform]; b.append(tag); }
+    b.textContent = t.channel;
     /* loads it for this visitor only, same as a #link */
     b.onclick = () => { location.hash = t.platform === "twitch" ? t.channel : `${t.platform}:${t.channel}`; };
     ribbon.append(b);
