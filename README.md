@@ -1,6 +1,6 @@
 # Stream Host (Cloudflare Pages + Functions + KV)
 
-Your Twitch chat in a sidebar, with a player that shows another stream when you
+Your chat (Twitch, or a Discord channel) in a sidebar, with a player that shows another stream when you
 (or your mods) tell it to. If your own channel goes live, the site redirects to it.
 
     public/index.html              the site (player + your chat)
@@ -27,6 +27,18 @@ Embed addresses live in the PLAYERS object in public/index.html:
 Players start muted (START_MUTED in public/index.html) so autoplay works in Firefox;
 viewers unmute with the player controls. If a platform changes its address, edit it there. Kick channel names that contain an
 underscore may need a hyphen instead (use the name as it appears in the kick.com URL).
+
+## Discord chat in the sidebar (optional)
+The sidebar can show a Discord channel instead of Twitch chat, using WidgetBot (free third-party service).
+1. Add the bot to your server: https://add.widgetbot.io/ (you need Manage Server permission).
+2. In your server run the bot's /setup command and follow the prompts. Add your domain
+   (jexetic.com) as an allowed site if it asks.
+3. In Discord: User Settings -> Advanced -> Developer Mode on. Then right-click your server
+   and choose Copy Server ID, and right-click the channel and choose Copy Channel ID.
+4. Paste both into DISCORD_SERVER_ID and DISCORD_CHANNEL_ID in public/index.html and commit.
+Leave either empty to go back to Twitch chat. Visitors only see channels that @everyone can
+read; to let people post without a Discord account, enable guest posting in WidgetBot's /setup.
+The embed address is https://e.widgetbot.io/channels/SERVER_ID/CHANNEL_ID.
 
 ## How it works
 - The current host is stored in Cloudflare KV, so anyone loading the page gets it.
