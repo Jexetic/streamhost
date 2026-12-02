@@ -6,6 +6,7 @@ Your Twitch chat in a sidebar, with a player that shows another stream when you
     public/index.html              the site (player + your chat)
     functions/api/host.js          GET current host; set/clear it from a Twitch chat bot
     functions/api/discord.js       Discord slash-command endpoint (/host, /unhost)
+    functions/api/top.js           top live Twitch channels for the ribbon above chat
     functions/lib/channel.js       shared helpers
     register-discord-commands.sh   one-time Discord command registration
 
@@ -47,6 +48,21 @@ Then add your custom domain under the project's Custom domains tab.
        DISCORD_ALLOWED_USERS  optional, comma-separated Discord user IDs
 4. Redeploy so the bindings and secrets take effect.
 
+## 3b. Top-streams ribbon (Twitch API keys)
+The ribbon above chat lists the most-watched live Twitch channels; clicking one loads it
+on your site for that visitor only (same as a #channel link). "Home" returns to the
+normal stream. It needs a free Twitch developer app:
+1. https://dev.twitch.tv/console -> Applications -> Register Your Application.
+2. Name: anything unique. OAuth Redirect URL: http://localhost . Category: Website Integration.
+   Client Type: Confidential.
+3. Open the app -> copy the Client ID, then click "New Secret" and copy the secret.
+4. In Cloudflare (Pages project -> Settings -> Variables and Secrets) add as secrets:
+       TWITCH_CLIENT_ID
+       TWITCH_CLIENT_SECRET
+5. Redeploy. Check https://jexetic.com/api/top - you should see a list of streams.
+If the keys are missing or Twitch is unreachable, the ribbon simply stays hidden.
+Tweak LANGUAGE (default "en", "" = all) and LIMIT in functions/api/top.js.
+
 ## 4. Twitch chat command (mods only)
 Make the commands mod-only in your chat bot. Replace HOST_KEY with your secret.
 
@@ -84,7 +100,9 @@ Server Settings -> Integrations, and/or set DISCORD_ALLOWED_USERS.
 - Open the site with ?noredirect while you're live.
 
 ## Limits and notes (Cloudflare free plan)
-- Each poll = 1 Function request + 1 KV read; both capped at 100,000/day.
+- Each host poll = 1 Function request + 1 KV read; both capped at 100,000/day.
+  The ribbon adds about 20 Function requests per viewer-hour (and the browser/edge cache
+  absorbs most Twitch API and KV traffic).
   At ~45s polling that is roughly 1,000+ viewer-hours per day. Static page loads are free.
 - Hidden tabs don't poll. If a limit is hit, the page keeps showing the last host
   and commands fail until the daily reset (00:00 UTC).

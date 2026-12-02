@@ -8,13 +8,28 @@
   html, body { height:100%; margin:0; background:#0e0e10; }
   .app { display:grid; grid-template-columns: 1fr 340px; height:100%; }
   iframe { width:100%; height:100%; border:0; display:block; }
+  .side { display:flex; flex-direction:column; min-width:0; min-height:0; overflow:hidden; }
+  #chat { flex:1; height:auto; min-height:0; }
+  #ribbon { flex:none; display:flex; gap:6px; overflow-x:auto; padding:6px 8px; background:#18181b;
+    border-bottom:1px solid #2a2a2e; scrollbar-width:thin; }
+  #ribbon[hidden] { display:none; }
+  .chip { flex:none; display:flex; align-items:center; gap:6px; background:#26262c; color:#efeff1;
+    border:1px solid transparent; border-radius:999px; padding:4px 10px; font:12px system-ui, sans-serif;
+    cursor:pointer; white-space:nowrap; }
+  .chip:hover { background:#34343b; }
+  .chip.active { border-color:#9147ff; }
+  .chip small { color:#adadb8; font-size:11px; }
+  .dot { width:7px; height:7px; border-radius:50%; background:#eb0400; }
   @media (max-width: 800px) { .app { grid-template-columns:1fr; grid-template-rows: 56vw 1fr; } }
 </style>
 </head>
 <body>
 <div class="app">
   <iframe id="player" allowfullscreen allow="autoplay; fullscreen"></iframe>
-  <iframe id="chat"></iframe>
+  <aside class="side">
+    <div id="ribbon" hidden></div>
+    <iframe id="chat"></iframe>
+  </aside>
 </div>
 
 <script>
@@ -55,6 +70,7 @@ function show(t) {
   if (key === shown) return;
   shown = key;
   document.getElementById("player").src = PLAYERS[t.platform](t.channel);
+  markActive();
 }
 
 /* A #channel link overrides the server for that visitor only. */
@@ -88,6 +104,56 @@ document.addEventListener("visibilitychange", () => {
 window.addEventListener("hashchange", apply);
 refresh();
 schedulePoll();
+
+/* ---------- Top live Twitch channels ribbon ---------- */
+const ribbon = document.getElementById("ribbon");
+let topStreams = [];
+
+function fmtViewers(n) {
+  return n >= 1000 ? (n / 1000).toFixed(n >= 10000 ? 0 : 1) + "K" : String(n);
+}
+function markActive() {
+  ribbon.querySelectorAll(".chip").forEach(c =>
+    c.classList.toggle("active", c.dataset.key === shown));
+}
+function renderRibbon() {
+  ribbon.replaceChildren();
+  if (!topStreams.length) { ribbon.hidden = true; return; }
+
+  const home = document.createElement("button");
+  home.className = "chip"; home.dataset.key = "twitch:" + MY_CHANNEL;
+  home.textContent = "\u21BA Home"; home.title = "Back to the home stream";
+  home.onclick = () => { location.hash = ""; apply(); };
+  ribbon.append(home);
+
+  for (const s of topStreams) {
+    const b = document.createElement("button");
+    b.className = "chip"; b.dataset.key = "twitch:" + s.login;
+    b.title = s.game ? `${s.name} \u2013 ${s.game}` : s.name;
+    const dot = document.createElement("span"); dot.className = "dot";
+    const name = document.createElement("span"); name.textContent = s.name;
+    const v = document.createElement("small"); v.textContent = fmtViewers(s.viewers);
+    b.append(dot, name, v);
+    b.onclick = () => { location.hash = s.login; };   /* loads it for this visitor only */
+    ribbon.append(b);
+  }
+  ribbon.hidden = false;
+  markActive();
+}
+async function refreshTop() {
+  try {
+    const r = await fetch("/api/top");
+    if (!r.ok) throw 0;
+    topStreams = (await r.json()).streams || [];
+  } catch { /* not configured or down: keep what we have */ }
+  renderRibbon();
+}
+/* let the mouse wheel scroll the ribbon sideways */
+ribbon.addEventListener("wheel", e => {
+  if (Math.abs(e.deltaY) > Math.abs(e.deltaX)) { ribbon.scrollLeft += e.deltaY; e.preventDefault(); }
+}, { passive: false });
+refreshTop();
+setInterval(() => { if (!document.hidden) refreshTop(); }, 180000);
 
 /* Redirect to Twitch when you're live (add ?noredirect to disable while testing) */
 async function checkLive() {
