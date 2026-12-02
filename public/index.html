@@ -27,10 +27,8 @@ const LIVE_CHECK_MS = 60000;            // how often to check if you're live
 const PARENT = location.hostname; // must match your domain
 const params = new URLSearchParams(location.search);
 
-/* Chat sidebar. To go back to Twitch's own chat, use:
-   `https://www.twitch.tv/embed/${MY_CHANNEL}/chat?parent=${PARENT}&darkpopout` */
-const CHAT_URL = "https://chat.johnnycyan.com/v2/?channel=jexetic&size=1&emoteScale=1&font=3&height=2&voice=Brian&bots=true&hide_colon=true&readable=true&disable_pruning=true&off_commands=tts%2Crickroll%2Cytplay%2Cytstop%2Cimg&streamer_chat=true";
-document.getElementById("chat").src = CHAT_URL;
+document.getElementById("chat").src =
+  `https://www.twitch.tv/embed/${MY_CHANNEL}/chat?parent=${PARENT}&darkpopout`;
 
 /* Players. To change the AngelThump embed address, edit it here. */
 const PLAYERS = {
