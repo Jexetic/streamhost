@@ -1,4 +1,4 @@
-import { normalize, setHost } from "../lib/channel.js";
+import { parseTarget, label, setHost } from "../lib/channel.js";
 
 const reply = (content, ephemeral = false) =>
   new Response(JSON.stringify({ type: 4, data: { content, flags: ephemeral ? 64 : 0 } }),
@@ -46,10 +46,10 @@ export async function onRequestPost({ request, env }) {
     }
     if (i.data.name === "host") {
       const opt = (i.data.options || []).find(o => o.name === "channel");
-      const channel = normalize(opt && opt.value);
-      if (!channel) return reply("That doesn't look like a valid Twitch channel name.", true);
-      await setHost(env, channel, `discord:${user.username}`);
-      return reply(`Now hosting **${channel}**.`);
+      const target = parseTarget(opt && opt.value);
+      if (!target) return reply("That doesn't look like a valid channel. Use `name` for Twitch or `angelthump:name` for AngelThump.", true);
+      await setHost(env, target, `discord:${user.username}`);
+      return reply(`Now hosting **${label(target)}**.`);
     }
   }
   return reply("Unknown command.", true);

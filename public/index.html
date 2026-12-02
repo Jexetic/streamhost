@@ -3,7 +3,7 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
-<title>Jexetic TV</title>
+<title>Stream Host</title>
 <style>
   html, body { height:100%; margin:0; background:#0e0e10; }
   .app { display:grid; grid-template-columns: 1fr 340px; height:100%; }
@@ -30,26 +30,45 @@ const params = new URLSearchParams(location.search);
 document.getElementById("chat").src =
   `https://www.twitch.tv/embed/${MY_CHANNEL}/chat?parent=${PARENT}&darkpopout`;
 
-const clean = s => (s || "").toLowerCase().replace(/[^a-z0-9_]/g, "");
+/* Players. To change the AngelThump embed address, edit it here. */
+const PLAYERS = {
+  twitch:     n => `https://player.twitch.tv/?channel=${n}&parent=${PARENT}&muted=false`,
+  angelthump: n => `https://player.angelthump.com/?channel=${n}`,
+};
+const ALIASES = { twitch:"twitch", tw:"twitch", angelthump:"angelthump", at:"angelthump", angel:"angelthump" };
+const NAME_RE = { twitch:/^[a-z0-9_]{3,25}$/, angelthump:/^[a-z0-9_-]{2,30}$/ };
+
+/* "name" -> Twitch, "angelthump:name" / "at:name" -> AngelThump */
+function parseTarget(str) {
+  let s = (str || "").trim().toLowerCase(), platform = "twitch";
+  const m = s.match(/^([a-z]+):(.+)$/);
+  if (m) { if (!ALIASES[m[1]]) return null; platform = ALIASES[m[1]]; s = m[2]; }
+  s = s.replace(/^@/, "");
+  return NAME_RE[platform].test(s) ? { platform, channel: s } : null;
+}
+
+const HOME = { platform: "twitch", channel: MY_CHANNEL };
 let shown = null;
-function show(name) {
-  name = clean(name) || MY_CHANNEL;
-  if (name === shown) return;
-  shown = name;
-  document.getElementById("player").src =
-    `https://player.twitch.tv/?channel=${name}&parent=${PARENT}&muted=false`;
+function show(t) {
+  t = t || HOME;
+  const key = t.platform + ":" + t.channel;
+  if (key === shown) return;
+  shown = key;
+  document.getElementById("player").src = PLAYERS[t.platform](t.channel);
 }
 
 /* A #channel link overrides the server for that visitor only. */
 let serverHost = null;
-const hashHost = () => clean(location.hash.slice(1));
+const hashHost = () => {
+  try { return parseTarget(decodeURIComponent(location.hash.slice(1))); } catch { return null; }
+};
 function apply() { show(hashHost() || serverHost); }
 
 async function refresh() {
   try {
     const r = await fetch("/api/host", { cache: "no-store" });
     const d = await r.json();
-    serverHost = d.channel;
+    serverHost = d.channel ? { platform: d.platform || "twitch", channel: d.channel } : null;
   } catch { /* keep whatever we have */ }
   apply();
 }

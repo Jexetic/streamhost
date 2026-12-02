@@ -9,6 +9,18 @@ Your Twitch chat in a sidebar, with a player that shows another stream when you
     functions/lib/channel.js       shared helpers
     register-discord-commands.sh   one-time Discord command registration
 
+## Hosting Twitch vs AngelThump streams
+Plain names are Twitch. Prefix with `angelthump:` (or `at:`) for AngelThump:
+
+    !host shroud                 -> Twitch
+    !host angelthump:somename    -> AngelThump
+    /host channel:at:somename    -> AngelThump (Discord)
+    jexetic.com/#angelthump:somename   -> AngelThump (personal link, just for that visitor)
+
+Full URLs also work in the chat/Discord commands (twitch.tv/name, angelthump.com/name).
+The AngelThump embed address lives in the PLAYERS object in public/index.html
+(https://player.angelthump.com/?channel=NAME). If AngelThump changes it, edit it there.
+
 ## How it works
 - The current host is stored in Cloudflare KV, so anyone loading the page gets it.
 - The page checks /api/host on load, then every ~45s while the tab is visible.
@@ -60,6 +72,8 @@ HOST_KEY in Cloudflare and update the bot commands.
    https://discord.com/oauth2/authorize?client_id=APP_ID&scope=applications.commands
 5. Bot tab -> copy the token, then register the commands once:
        APP_ID=... BOT_TOKEN=... ./register-discord-commands.sh
+If you already registered the commands, re-running the script is optional (it only updates the
+description text to mention AngelThump).
 By default the commands require the "Manage Server" permission. Adjust under
 Server Settings -> Integrations, and/or set DISCORD_ALLOWED_USERS.
 
