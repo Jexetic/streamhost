@@ -1,0 +1,171 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Jexetic TV</title>
+<style>
+  html, body { height:100%; margin:0; background:#0e0e10; }
+  .app { display:grid; grid-template-columns: 1fr 340px; height:100%; }
+  iframe { width:100%; height:100%; border:0; display:block; }
+  .side { display:flex; flex-direction:column; min-width:0; min-height:0; overflow:hidden; }
+  #chat { flex:1; height:auto; min-height:0; }
+  #ribbon { flex:none; display:flex; gap:6px; overflow-x:auto; padding:6px 8px; background:#18181b;
+    border-bottom:1px solid #2a2a2e; scrollbar-width:thin; }
+  #ribbon[hidden] { display:none; }
+  .chip { flex:none; display:flex; align-items:center; gap:6px; background:#26262c; color:#efeff1;
+    border:1px solid transparent; border-radius:999px; padding:4px 10px; font:12px system-ui, sans-serif;
+    cursor:pointer; white-space:nowrap; }
+  .chip:hover { background:#34343b; }
+  .chip.active { border-color:#9147ff; }
+  @media (max-width: 800px) { .app { grid-template-columns:1fr; grid-template-rows: 56vw 1fr; } }
+</style>
+</head>
+<body>
+<div class="app">
+  <iframe id="player" allowfullscreen allow="autoplay; fullscreen"></iframe>
+  <aside class="side">
+    <div id="ribbon" hidden></div>
+    <iframe id="chat"></iframe>
+  </aside>
+</div>
+
+<script>
+/* ================= CONFIG ================= */
+const MY_CHANNEL   = "jexetic";          // your Twitch login name (lowercase)
+const POLL_MS      = 45000;             // how often to refresh the hosted channel (paused while tab is hidden)
+const LIVE_CHECK_MS = 60000;            // how often to check if you're live
+/* Discord chat in the sidebar (via WidgetBot). Fill in BOTH IDs to use it;
+   leave either empty to show your Twitch chat instead. */
+const DISCORD_SERVER_ID  = "1486121118673801479";          // right-click your server -> Copy Server ID
+const DISCORD_CHANNEL_ID = "1486121120586535056";          // right-click the channel -> Copy Channel ID
+const START_MUTED  = true;              // start all embedded players muted (browsers like Firefox block autoplay with sound)
+/* ========================================== */
+
+const PARENT = location.hostname; // must match your domain
+const params = new URLSearchParams(location.search);
+
+document.getElementById("chat").src = (DISCORD_SERVER_ID && DISCORD_CHANNEL_ID)
+  ? `https://e.widgetbot.io/channels/${DISCORD_SERVER_ID}/${DISCORD_CHANNEL_ID}`
+  : `https://www.twitch.tv/embed/${MY_CHANNEL}/chat?parent=${PARENT}&darkpopout`;
+
+/* Players. To change an embed address, edit it here. */
+const PLAYERS = {
+  twitch:     n => `https://player.twitch.tv/?channel=${n}&parent=${PARENT}&muted=${START_MUTED}`,
+  angelthump: n => `https://player.angelthump.com/?channel=${n}&muted=${START_MUTED}`,
+  kick:       n => `https://player.kick.com/${n}?autoplay=true&muted=${START_MUTED}`,
+};
+const ALIASES = { twitch:"twitch", tw:"twitch", angelthump:"angelthump", at:"angelthump", angel:"angelthump", kick:"kick", k:"kick" };
+const NAME_RE = { twitch:/^[a-z0-9_]{3,25}$/, angelthump:/^[a-z0-9_-]{2,30}$/, kick:/^[a-z0-9_-]{3,25}$/ };
+
+/* "name" -> Twitch, "kick:name" / "k:name" -> Kick, "angelthump:name" / "at:name" -> AngelThump */
+function parseTarget(str) {
+  let s = (str || "").trim().toLowerCase(), platform = "twitch";
+  const m = s.match(/^([a-z]+):(.+)$/);
+  if (m) { if (!ALIASES[m[1]]) return null; platform = ALIASES[m[1]]; s = m[2]; }
+  s = s.replace(/^@/, "");
+  return NAME_RE[platform].test(s) ? { platform, channel: s } : null;
+}
+
+const HOME = { platform: "twitch", channel: MY_CHANNEL };
+let shown = null;
+function show(t) {
+  t = t || HOME;
+  const key = t.platform + ":" + t.channel;
+  if (key === shown) return;
+  shown = key;
+  document.getElementById("player").src = PLAYERS[t.platform](t.channel);
+  markActive();
+}
+
+/* A #channel link overrides the server for that visitor only. */
+let serverHost = null;
+const hashHost = () => {
+  try { return parseTarget(decodeURIComponent(location.hash.slice(1))); } catch { return null; }
+};
+function apply() { show(hashHost() || serverHost); }
+
+async function refresh() {
+  try {
+    const r = await fetch("/api/host", { cache: "no-store" });
+    const d = await r.json();
+    serverHost = d.channel ? { platform: d.platform || "twitch", channel: d.channel } : null;
+  } catch { /* keep whatever we have */ }
+  apply();
+}
+
+/* Poll with a little jitter, and only while the tab is visible,
+   to stay well inside Cloudflare's free-tier limits. */
+let pollTimer = null;
+function schedulePoll() {
+  clearTimeout(pollTimer);
+  if (document.hidden) return;
+  pollTimer = setTimeout(async () => { await refresh(); schedulePoll(); },
+                         POLL_MS * (0.85 + Math.random() * 0.3));
+}
+document.addEventListener("visibilitychange", () => {
+  if (!document.hidden) { refresh(); schedulePoll(); } else clearTimeout(pollTimer);
+});
+window.addEventListener("hashchange", apply);
+refresh();
+schedulePoll();
+
+/* ---------- Ribbon: a manual list kept in Cloudflare (/api/list) ---------- */
+const ribbon = document.getElementById("ribbon");
+let listItems = [];
+
+function markActive() {
+  ribbon.querySelectorAll(".chip").forEach(c =>
+    c.classList.toggle("active", c.dataset.key === shown));
+}
+function renderRibbon() {
+  ribbon.replaceChildren();
+  if (!listItems.length) { ribbon.hidden = true; return; }
+
+  const home = document.createElement("button");
+  home.className = "chip"; home.dataset.key = "twitch:" + MY_CHANNEL;
+  home.textContent = "\u21BA Home"; home.title = "Back to the home stream";
+  home.onclick = () => { location.hash = ""; apply(); };
+  ribbon.append(home);
+
+  for (const t of listItems) {
+    const b = document.createElement("button");
+    b.className = "chip"; b.dataset.key = t.platform + ":" + t.channel;
+    b.textContent = t.channel;
+    /* loads it for this visitor only, same as a #link */
+    b.onclick = () => { location.hash = t.platform === "twitch" ? t.channel : `${t.platform}:${t.channel}`; };
+    ribbon.append(b);
+  }
+  ribbon.hidden = false;
+  markActive();
+}
+async function refreshList() {
+  try {
+    const r = await fetch("/api/list");
+    if (!r.ok) throw 0;
+    const items = (await r.json()).items || [];
+    listItems = items.filter(t => t && PLAYERS[t.platform] && NAME_RE[t.platform].test(t.channel));
+  } catch { /* keep what we have */ }
+  renderRibbon();
+}
+/* let the mouse wheel scroll the ribbon sideways */
+ribbon.addEventListener("wheel", e => {
+  if (Math.abs(e.deltaY) > Math.abs(e.deltaX)) { ribbon.scrollLeft += e.deltaY; e.preventDefault(); }
+}, { passive: false });
+refreshList();
+setInterval(() => { if (!document.hidden) refreshList(); }, 180000);
+
+/* Redirect to Twitch when you're live (add ?noredirect to disable while testing) */
+async function checkLive() {
+  if (params.has("noredirect")) return;
+  try {
+    const r = await fetch(`https://decapi.me/twitch/uptime/${MY_CHANNEL}`, { cache: "no-store" });
+    const t = (await r.text()).toLowerCase();
+    if (r.ok && !/offline|not found|error/.test(t)) location.replace(`https://www.twitch.tv/${MY_CHANNEL}`);
+  } catch {}
+}
+checkLive();
+setInterval(checkLive, LIVE_CHECK_MS);
+</script>
+</body>
+</html>
